@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>クイズポット (QuizPot)</title>
+    <style>
+        /* 全体の背景 */
+        body { 
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background: 
+                linear-gradient(45deg, transparent 45%, rgba(255, 255, 255, 0.15) 45%, rgba(255, 255, 255, 0.15) 55%, transparent 55%),
+                linear-gradient(135deg, #74ebe1 0%, #89a7ea 100%);
+            background-size: 160px 160px, 100% 100%;
+            position: relative;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        /* 💡 背景の斜め文字（文字の濃さを 0.12 ➔ 0.28 にアップしてくっきりさせました！） */
+        body::before {
+            content: "クイズポット！ quizpot! クイズポット！ quizpot! クイズポット！ quizpot! クイズポット！ quizpot! クイズポット！ quizpot!";
+            position: absolute;
+            font-size: 26px; 
+            font-weight: 900;
+            color: rgba(255, 255, 255, 0.28); /* ✨ ここを濃くしました！ */
+            white-space: pre-wrap; 
+            word-wrap: break-word;
+            transform: rotate(-15deg); 
+            pointer-events: none;
+            line-height: 2.2;
+            letter-spacing: 6px;
+            text-shadow: 
+                0 180px rgba(255, 255, 255, 0.28), 
+                0 360px rgba(255, 255, 255, 0.28), 
+                0 -180px rgba(255, 255, 255, 0.28), 
+                0 -360px rgba(255, 255, 255, 0.28);
+            width: 250%;
+            text-align: center;
+            z-index: 0;
+        }
+
+        /* スマホサイズのカード */
+        .card { 
+            background: white; 
+            width: 100%;
+            max-width: 480px; 
+            height: 700px; 
+            padding: 35px; 
+            border-radius: 28px; 
+            box-shadow: 0 12px 30px rgba(0,0,0,0.15); 
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-sizing: border-box;
+            z-index: 1; 
+        }
+
+        /* ヘッダー部分 */
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; }
+        .logo { background: #fff; border: 2px solid #ff7675; color: #ff7675; padding: 8px 16px; border-radius: 14px; font-weight: 900; font-size: 18px; }
+        .record-link { color: #4a5568; font-size: 16px; font-weight: bold; text-decoration: none; background: #edf2f7; padding: 8px 16px; border-radius: 14px; cursor: pointer; }
+        .record-link:hover { background: #e2e8f0; }
+
+        .screen { display: none; flex-direction: column; height: 100%; }
+        .screen.active { display: flex; }
+
+        .menu-container { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 25px; }
+
+        /* ボタンデザイン */
+        .btn {
+            width: 100%; padding: 18px; font-size: 20px; font-weight: bold; color: #4a5568; background: #edf2f7; border: none; border-bottom: 5px solid #cbd5e0; border-radius: 18px; cursor: pointer; transition: all 0.1s ease; box-sizing: border-box; text-align: center;
+        }
+        .btn:hover { background: #e2e8f0; }
+        .btn:active { transform: translateY(2px); border-bottom-width: 3px; }
+
+        .mode-btn { background: #fff0f0; border-color: #ffb8b8; color: #ff7675; }
+        .mode-btn:hover { background: #ffe5e5; }
+
+        .bottom-container { margin-top: auto; padding-top: 20px; }
+        .add-btn { background: #e3fafc; border-color: #99e9f2; color: #0c8599; }
+        .add-btn:hover { background: #c5f6fa; }
+
+        /* クイズ画面用 */
+        #progress { color: #a0aec0; font-size: 16px; font-weight: bold; margin-bottom: 15px; text-align: center; }
+        #question { font-size: 42px; color: #2d3748; margin: 20px 0 40px 0; font-weight: 800; text-align: center; }
+        #result { font-weight: 900; font-size: 26px; margin: 20px 0; text-align: center; }
+        
+        .action-btn { color: white; border: none; box-shadow: 0 6px 15px rgba(0,0,0,0.1); }
+        .next-btn { background: #0984e3; border-bottom-color: #025aa5; }
+        .restart-btn { background: #00b894; border-bottom-color: #00876c; }
+
+        /* 📅 カレンダー・単語追加用ポップアップ（共通） */
+        .modal {
+            display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); border-radius: 28px; justify-content: center; align-items: center; z-index: 10;
+        }
+        .modal.active { display: flex; }
+        .modal-content {
+            background: white; width: 88%; padding: 30px; border-radius: 24px; text-align: center;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.2); box-sizing: border-box;
+        }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 15px; }
+        .calendar-day-name { font-weight: bold; color: #a0aec0; font-size: 14px; }
+        .calendar-day { 
+            height: 40px; display: flex; justify-content: center; align-items: center; 
+            font-size: 16px; font-weight: bold; color: #4a5568; position: relative;
+        }
+
+        /* 3色のスタンプデザイン */
+        .stamp-gold { background: linear-gradient(135deg, #f1c40f 0%, #f39c12 100%); color: white; border-radius: 50%; box-shadow: 0 2px 6px rgba(241, 196, 15, 0.5); }
+        .stamp-red { background: #ff7675; color: white; border-radius: 50%; box-shadow: 0 2px 6px rgba(255, 118, 117, 0.5); }
+        .stamp-blue { background: #74b9ff; color: white; border-radius: 50%; box-shadow: 0 2px 6px rgba(116, 185, 255, 0.5); }
+
+        /* ✏️ 単語追加画面用の入力欄スタイル */
+        .input-group { margin-bottom: 25px; text-align: left; }
+        .input-group label { display: block; font-weight: bold; color: #4a5568; margin-bottom: 10px; font-size: 16px; }
+        .input-group input { 
+            width: 100%; padding: 14px; border: 2px solid #e2e8f0; border-radius: 14px; 
+            font-size: 18px; box-sizing: border-box; outline: none; transition: border 0.2s;
+        }
+        .input-group input:focus { border-color: #0c8599; }
+        
+        /* 登録するボタン */
+        .save-btn { background: #74b9ff; border-bottom-color: #4a90e2; color: white; }
+        .save-btn:hover { background: #54a0ff; }
+
+        /* 🎉 ポップな登録完了エフェクト */
+        .toast-effect {
+            display: none; position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%) scale(0.7);
+            background: linear-gradient(135deg, #00b894 0%, #00cec9 100%);
+            color: white; padding: 25px 35px; border-radius: 24px; font-weight: bold; font-size: 20px;
+            box-shadow: 0 12px 35px rgba(0, 184, 148, 0.5); z-index: 20; text-align: center;
+            opacity: 0; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .toast-effect.show {
+            display: block; opacity: 1; transform: translate(-50%, -50%) scale(1);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <div id="toast" class="toast-effect">
+            🎉 登録が完了しました！ 💪<br>
+            <span style="font-size: 16px; font-weight: normal; opacity: 0.9;">クイズに出題されるよ！</span>
+        </div>
+
+        <div class="header">
+            <div class="logo">🧩 クイズポット</div>
+            <div class="record-link" onclick="openCalendar()">記録（毎日）</div>
+        </div>
+
+        <div id="title-screen" class="screen active">
+            <div class="menu-container">
+                <button class="btn mode-btn" onclick="startGame('en-ja')">英語 ➔ 日本語</button>
+                <button class="btn mode-btn" onclick="startGame('ja-en')">日本語 ➔ 英語</button>
+            </div>
+            <div class="bottom-container">
+                <button class="btn add-btn" onclick="openAddModal()">＋ 単語を追加する</button>
+            </div>
+        </div>
+
+        <div id="quiz-screen" class="screen">
+            <div id="progress">QUESTION 1 / 10</div>
+            <div id="question">apple</div>
+            <div id="choices"></div>
+            <p id="result"></p>
+            <button id="next-button" class="btn action-btn next-btn" onclick="nextQuestion()">NEXT ➔</button>
+        </div>
+
+        <div id="result-screen" class="screen">
+            <div class="menu-container">
+                <div id="question">🎉 FINISH! 🎉</div>
+                <p id="final-score" style="font-size: 22px; font-weight: bold; text-align: center;"></p>
+            </div>
+            <div class="bottom-container">
+                <button id="restart-button" class="btn action-btn restart-btn" onclick="backToTitle()">トップに戻る</button>
+            </div>
+        </div>
+
+        <div id="calendar-modal" class="modal" onclick="closeCalendar()">
+            <div class="modal-content" onclick="event.stopPropagation()">
+                <h3 id="calendar-title" style="margin: 0 0 15px 0; color: #2d3748; font-size: 20px;">2026年5月</h3>
+                <div class="calendar-grid">
+                    <div class="calendar-day-name">日</div><div class="calendar-day-name">月</div>
+                    <div class="calendar-day-name">火</div><div class="calendar-day-name">水</div>
+                    <div class="calendar-day-name">木</div><div class="calendar-day-name">金</div>
+                    <div class="calendar-day-name">土</div>
+                </div>
+                <div id="calendar-days" class="calendar-grid"></div>
+                <button class="btn" style="margin-top: 20px; padding: 12px; font-size: 16px;" onclick="closeCalendar()">閉じる</button>
+            </div>
+        </div>
+
+        <div id="add-modal" class="modal" onclick="closeAddModal()">
+            <div class="modal-content" onclick="event.stopPropagation()">
+                <h3 style="margin: 0 0 25px 0; color: #0c8599; font-size: 22px;">✨ 新しい単語を登録する</h3>
+                
+                <div class="input-group">
+                    <label>英語の単語</label>
+                    <input type="text" id="input-en" placeholder="例: orange">
+                </div>
+                
+                <div class="input-group">
+                    <label>日本語の意味</label>
+                    <input type="text" id="input-ja" placeholder="例: オレンジ">
+                </div>
+
+                <button class="btn save-btn" style="margin-bottom: 12px;" onclick="saveNewWord()">登録する</button>
+                <button class="btn" style="padding: 12px; font-size: 16px;" onclick="closeAddModal()">キャンセル</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const defaultWords = [
+            { en: "apple", ja: "りんご" }, { en: "banana", ja: "ばなな" }, { en: "car", ja: "車" },
+            { en: "window", ja: "窓" }, { en: "house", ja: "家" }, { en: "bread", ja: "パン" },
+            { en: "pen", ja: "ペン" }, { en: "arrive", ja: "到着する" }, { en: "walk", ja: "歩く" },
+            { en: "dark", ja: "暗い" }
+        ];
+
+        let currentActiveWords = [];
+        let shuffledQuestions = [];
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let currentMode = "en-ja";
+
+        loadWords();
+
+        function loadWords() {
+            const customWords = JSON.parse(localStorage.getItem('customWordList')) || [];
+            currentActiveWords = [...defaultWords, ...customWords];
+        }
+
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function startGame(mode) {
+            loadWords();
+            currentMode = mode; score = 0; currentQuestionIndex = 0;
+            shuffledQuestions = [...currentActiveWords].sort(() => 0.5 - Math.random());
+            switchScreen('quiz-screen');
+            showQuiz();
+        }
+
+        function showQuiz() {
+            document.getElementById("result").textContent = "";
+            document.getElementById("next-button").style.display = "none";
+            document.getElementById("progress").textContent = `QUESTION ${currentQuestionIndex + 1} / 10`;
+
+            const isEnToJa = (currentMode === "en-ja");
+            const currentQuiz = shuffledQuestions[currentQuestionIndex];
+            document.getElementById("question").textContent = isEnToJa ? currentQuiz.en : currentQuiz.ja;
+
+            let choicesPool = [...currentActiveWords].filter(w => w.en !== currentQuiz.en).sort(() => 0.5 - Math.random()).slice(0, 3);
+            choicesPool.push(currentQuiz);
+            choicesPool.sort(() => 0.5 - Math.random());
+
+            const choicesDiv = document.getElementById("choices");
+            choicesDiv.innerHTML = "";
+            choicesPool.forEach(word => {
+                const btn = document.createElement("button");
+                btn.className = "btn"; btn.style.margin = "10px 0";
+                btn.textContent = isEnToJa ? word.ja : word.en;
+                btn.onclick = () => checkAnswer(word === currentQuiz);
+                choicesDiv.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(isCorrect) {
+            const resultText = document.getElementById("result");
+            const buttons = document.getElementById("choices").getElementsByTagName("button");
+            for (let btn of buttons) { btn.disabled = true; }
+
+            if (isCorrect) { resultText.textContent = "✨ 正解！ ✨"; resultText.style.color = "#00b894"; score++; }
+            else { resultText.textContent = "💥 不正解... 💥"; resultText.style.color = "#d63031"; }
+            document.getElementById("next-button").style.display = "block";
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < 10) { showQuiz(); } 
+            else { showResult(); }
+        }
+
+        function showResult() {
+            switchScreen('result-screen');
+            document.getElementById("final-score").textContent = `10問中 ${score} 問 正解したよ！`;
+            saveTodayRecord(score);
+        }
+
+        function backToTitle() { switchScreen('title-screen'); }
+
+        function openAddModal() {
+            document.getElementById("add-modal").classList.add("active");
+        }
+
+        function closeAddModal() {
+            document.getElementById("add-modal").classList.remove("active");
+            document.getElementById("input-en").value = "";
+            document.getElementById("input-ja").value = "";
+        }
+
+        function saveNewWord() {
+            const enVal = document.getElementById("input-en").value.trim();
+            const jaVal = document.getElementById("input-ja").value.trim();
+
+            if (enVal === "" || jaVal === "") {
+                alert("英語と日本語、両方入力してね！");
+                return;
+            }
+
+            let customWords = JSON.parse(localStorage.getItem('customWordList')) || [];
+            customWords.push({ en: enVal, ja: jaVal });
+            localStorage.setItem('customWordList', JSON.stringify(customWords));
+
+            closeAddModal();
+            loadWords(); 
+
+            const toast = document.getElementById("toast");
+            toast.classList.add("show");
+
+            setTimeout(() => {
+                toast.classList.remove("show");
+            }, 1200);
+        }
+
+        function saveTodayRecord(currentScore) {
+            const today = new Date();
+            const dateString = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
+            
+            let history = JSON.parse(localStorage.getItem('quizHistoryFinal')) || {};
+            
+            if (history[dateString] === undefined || currentScore > history[dateString]) {
+                history[dateString] = currentScore;
+                localStorage.setItem('quizHistoryFinal', JSON.stringify(history));
+            }
+        }
+
+        function openCalendar() {
+            const modal = document.getElementById("calendar-modal");
+            const daysDiv = document.getElementById("calendar-days");
+            daysDiv.innerHTML = "";
+
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = today.getMonth();
+
+            document.getElementById("calendar-title").textContent = `${year}年 ${month + 1}月`;
+
+            const firstDayIndex = new Date(year, month, 1).getDay();
+            const lastDay = new Date(year, month + 1, 0).getDate();
+
+            const history = JSON.parse(localStorage.getItem('quizHistoryFinal')) || {};
+
+            for (let i = 0; i < firstDayIndex; i++) {
+                const blank = document.createElement("div");
+                blank.className = "calendar-day";
+                daysDiv.appendChild(blank);
+            }
+
+            for (let day = 1; day <= lastDay; day++) {
+                const dayDiv = document.createElement("div");
+                dayDiv.className = "calendar-day";
+                dayDiv.textContent = day;
+
+                const currentCheckStr = `${year}-${month + 1}-${day}`;
+                const dayScore = history[currentCheckStr];
+
+                if (dayScore !== undefined) {
+                    if (dayScore === 10) { dayDiv.classList.add("stamp-gold"); } 
+                    else if (dayScore >= 6) { dayDiv.classList.add("stamp-red"); } 
+                    else { dayDiv.classList.add("stamp-blue"); }
+                }
+
+                daysDiv.appendChild(dayDiv);
+            }
+
+            modal.classList.add("active");
+        }
+
+        function closeCalendar() {
+            document.getElementById("calendar-modal").classList.remove("active");
+        }
+    </script>
+</body>
+</html>
